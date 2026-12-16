@@ -74,16 +74,3 @@ export function requirePositiveInt(value: unknown, path: string): PositiveInt {
   // The checks above are the proof: this is the one place a PositiveInt is created.
   return value as PositiveInt;
 }
-
-/**
- * Returns the value if it is a non-empty string, or throws naming the path and the bad value.
- *
- * @example
- * requireNonEmptyString("acme", "clients.acme.org"); // "acme"
- */
-export function requireNonEmptyString(value: unknown, path: string): string {
-  if (typeof value !== "string" || value === "") {
-    throw new Error(`${path} must be a non-empty string, got ${describeValue(value)}`);
-  }
-  return value;
-}

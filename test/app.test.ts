@@ -25,13 +25,13 @@ const AC_25_EXAMPLES = [
     message: "tiers.standard.write must be a positive integer, got -5",
   },
   {
-    field: "clients.acme.org",
-    config: { ...TEST_CONFIG_FILE, clients: { ...clients, acme: { org: "", tier: "premium" } } },
-    message: 'clients.acme.org must be a non-empty string, got ""',
+    field: "clients.acme",
+    config: { ...TEST_CONFIG_FILE, clients: { ...clients, acme: "premium" } },
+    message: 'clients.acme must be an object, got "premium"',
   },
   {
     field: "clients.acme.tier",
-    config: { ...TEST_CONFIG_FILE, clients: { ...clients, acme: { org: "acme", tier: "gold" } } },
+    config: { ...TEST_CONFIG_FILE, clients: { ...clients, acme: { tier: "gold" } } },
     message: 'clients.acme.tier must be one of "standard", "premium", got "gold"',
   },
 ];

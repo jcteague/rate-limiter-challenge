@@ -5,7 +5,7 @@
 
 ## Outcome
 
-API operators can stop one tenant from starving the others: each org gets a per-minute budget set by its tier, premium orgs get more headroom, and write requests are capped harder than reads. A client that is limited learns which limit it hit and exactly when to retry, so it can back off without guessing. Limits change by editing a JSON file and restarting, not by changing code.
+API operators can stop one tenant from starving the others: each client gets a per-minute budget set by its tier, premium clients get more headroom, and write requests are capped harder than reads. A client that is limited learns which limit it hit and exactly when to retry, so it can back off without guessing. Limits change by editing a JSON file and restarting, not by changing code.
 
 ## Behavior
 
@@ -16,12 +16,12 @@ Every API route is `/api/:clientKey/...`. A request passes through, in order:
 3. **Client resolver** (`resolveClient({ directory })`), mounted once at `/api/:clientKey`:
    1. Reads `req.params.clientKey`.
    2. Looks it up in the `ClientDirectory`. An unknown key ends the request with `403`, logs `client.unknown_key`, and counts nothing.
-   3. Stores `{ key, org, tier }` in `res.locals.client`.
+   3. Stores `{ key, tier }` in `res.locals.client`.
 4. **Rate limiter** (`rateLimit({ config, store, now })`; it logs through `req.log`), mounted once after the resolver:
    1. Reads the client through `getResolvedClient(res)`. That getter throws if the resolver did not run: a wiring bug becomes a `500`, never a silent pass-through.
    2. Classifies the method. `POST`, `PUT`, `PATCH` and `DELETE` are **writes**; every other method is a **read**.
    3. Picks the limits that apply from the client's tier: `all` always, plus `write` for writes.
-   4. Increments each applicable counter in the store (key `org:<org>:<limit>`), **then** checks it (increment-then-check, as with Redis `INCR`). Rejected requests still use up quota.
+   4. Increments each applicable counter in the store (key `client:<key>:<limit>`), **then** checks it (increment-then-check, as with Redis `INCR`). Rejected requests still use up quota.
    5. If any counter is over its max, responds `429` for the exceeded limit whose window resets last, and logs `rate_limit.rejected`.
    6. Otherwise sets the rate-limit headers and calls `next()`.
 5. The route handler.
@@ -30,14 +30,14 @@ Every API route is `/api/:clientKey/...`. A request passes through, in order:
 
 **Algorithm:** fixed window. A window is `windowSeconds` long and aligned to `floor(now / windowMs)`. Each counter stores `{ windowStart, count }`. A counter's window never moves backwards (see Edge cases).
 
-**Limits** (default config, all per org per 60 s window):
+**Limits** (default config, all per client key per 60 s window):
 
 | Tier | `all` (every request) | `write` (writes only) |
 | --- | --- | --- |
 | standard | 100 | 20 |
 | premium | 500 | 100 |
 
-Counters are keyed by **org**, not by client key, so two keys that map to one org share its budget.
+Counters are keyed by **client key**: each key has its own budget. A key names one tenant, and keys are not grouped.
 
 **Store failure:** if `store.increment` rejects, the request **fails open**: it is allowed with no rate-limit headers, and `rate_limit.store_error` is logged. The in-memory store can't fail today, but a future shared store can, and the middleware must already handle it.
 
@@ -82,7 +82,7 @@ Responses:
 // 429
 {
   "error": "Too Many Requests",
-  "message": "write limit of 20 requests per 60s exceeded for org globex",
+  "message": "write limit of 20 requests per 60s exceeded for client globex",
   "limit": { "name": "write", "max": 20, "windowSeconds": 60 },
   "tier": "standard",
   "retryAfterSeconds": 42
@@ -101,9 +101,9 @@ Responses:
     "premium": { "all": 500, "write": 100 }
   },
   "clients": {
-    "acme": { "org": "acme", "tier": "premium" },
-    "globex": { "org": "globex", "tier": "standard" },
-    "globex-eu": { "org": "globex", "tier": "standard" }
+    "acme": { "tier": "premium" },
+    "globex": { "tier": "standard" },
+    "initech": { "tier": "standard" }
   }
 }
 ```
@@ -129,14 +129,13 @@ Tier names are free-form: any key under `tiers` is a tier.
 | `windowSeconds` | positive integer | `windowSeconds must be a positive integer, got 0` |
 | `tiers` | object with at least one tier | `tiers must define at least one tier, got {}` |
 | `tiers.<t>.all`, `tiers.<t>.write` | positive integer | `tiers.standard.write must be a positive integer, got -5` |
-| `clients.<k>.org` | non-empty string | `clients.acme.org must be a non-empty string, got ""` |
 | `clients.<k>.tier` | names a key of `tiers` | `clients.acme.tier must be one of "standard", "premium", got "gold"` |
 
 ### Owned interfaces
 
 ```ts
 interface ClientDirectory {
-  find(key: string): Promise<ClientRecord | undefined>; // ClientRecord = { key, org, tier }
+  find(key: string): Promise<ClientRecord | undefined>; // ClientRecord = { key, tier }
 }
 
 interface RateLimitStore {
@@ -182,8 +181,8 @@ Every log line is one JSON object from pino with `level` (a label), `time` (ISO 
 
 | Event | Level | Fields |
 | --- | --- | --- |
-| `rate_limit.rejected` | `warn` | `org`, `tier`, `limit`, `max`, `count`, `retryAfterSeconds` |
-| `rate_limit.store_error` | `error` | `org`, `error` (the message) |
+| `rate_limit.rejected` | `warn` | `clientKey`, `tier`, `limit`, `max`, `count`, `retryAfterSeconds` |
+| `rate_limit.store_error` | `error` | `clientKey`, `error` (the message) |
 | `client.unknown_key` | `warn` | `clientKey` |
 
 Headers: see Interface.
@@ -220,7 +219,7 @@ Headers: see Interface.
 | --- | --- | --- |
 | 1 | The client key is a non-secret tenant identifier and always a URL path segment | Consistent API routes. Express extracts it. URLs get logged, so it can't be a secret. |
 | 2 | A separate resolver middleware and an owned `ClientDirectory` | The limiter depends on a resolved client, not on how keys are looked up. The directory can become a database later. |
-| 3 | Unknown key → 403, nothing counted | Closes the bypass, and bounds counters to (orgs in config × 2), so random keys can't grow memory. |
+| 3 | Unknown key → 403, nothing counted | Closes the bypass, and bounds counters to (client keys in config × 2), so random keys can't grow memory. |
 | 4 | Fixed window, aligned to `windowSeconds` | Simplest, O(1) per counter, exact `Retry-After`, deterministic tests. The 2× boundary burst is documented. |
 | 5 | Two limits per tier (`all`, `write`); writes count toward both | Meets the per-client and per-endpoint requirements with one mechanism. |
 | 6 | Classification by method only; PATCH counts as a write | Matches the brief. Per-route overrides are deferred. |
@@ -236,6 +235,7 @@ Headers: see Interface.
 | 16 | All scenarios `@integration` | Every behavior is visible in one process. Multi-instance behavior has no shared store to test. |
 | 17 | `pino` + `pino-http`, with no wrapper interface; `createLogger` owns the settings | A standard, typed logger. Request logs and `reqId` correlation come for free. Method and path are in the request line, not repeated in each event. |
 | 18 | AC-25 runs through `createApp`: invalid config makes it throw | A true integration test with no port. The thrown message is what `server.ts` prints before it exits, so spawning `server.ts` (e2e) would prove nothing more. |
+| 19 | Counters are per client key; keys are not grouped into orgs | The brief asks for per-client limiting. Grouping keys under an org was never a requirement, and one key per tenant keeps config and counters simple. |
 
 ## Acceptance criteria
 
@@ -248,16 +248,16 @@ Feature: Tenant rate limiting
     Given the config has windowSeconds 60
     And tier "standard" allows 100 requests ("all") and 20 writes ("write") per window
     And tier "premium" allows 500 requests ("all") and 100 writes ("write") per window
-    And client key "acme" maps to org "acme" with tier "premium"
-    And client key "globex" maps to org "globex" with tier "standard"
-    And client key "globex-eu" maps to org "globex" with tier "standard"
+    And client key "acme" has tier "premium"
+    And client key "globex" has tier "standard"
+    And client key "initech" has tier "standard"
     And the clock reads 2026-01-01T00:00:00Z
 
   # --- Routing and client resolution ---
 
   @AC-1 @integration
   Scenario: Health check is never rate limited
-    Given org "globex" has made 100 GET requests in the current window
+    Given client "globex" has made 100 GET requests in the current window
     When a client sends GET /health
     Then the response status is 200
     And the response has no "RateLimit-Limit" header
@@ -317,50 +317,50 @@ Feature: Tenant rate limiting
 
   @AC-7 @integration
   Scenario Outline: Allows the last read within the <tier> all limit
-    Given org "<org>" has made <before> GET requests in the current window
-    When client "<org>" sends GET /api/<org>/hello
+    Given client "<client>" has made <before> GET requests in the current window
+    When client "<client>" sends GET /api/<client>/hello
     Then the response status is 200
     And the "RateLimit-Remaining" header is "0"
 
     Examples:
-      | org    | tier     | before |
+      | client | tier     | before |
       | globex | standard | 99     |
       | acme   | premium  | 499    |
 
   @AC-8 @integration
   Scenario Outline: Rejects a read over the <tier> all limit with 429
     Given the clock reads 2026-01-01T00:00:18Z
-    And org "<org>" has made <max> GET requests in the current window
-    When client "<org>" sends GET /api/<org>/hello
+    And client "<client>" has made <max> GET requests in the current window
+    When client "<client>" sends GET /api/<client>/hello
     Then the response status is 429
     And the "Retry-After" header is "42"
     And the "RateLimit-Limit" header is "<max>"
     And the "RateLimit-Remaining" header is "0"
     And the "RateLimit-Reset" header is "42"
-    And the body is {"error": "Too Many Requests", "message": "all limit of <max> requests per 60s exceeded for org <org>", "limit": {"name": "all", "max": <max>, "windowSeconds": 60}, "tier": "<tier>", "retryAfterSeconds": 42}
+    And the body is {"error": "Too Many Requests", "message": "all limit of <max> requests per 60s exceeded for client <client>", "limit": {"name": "all", "max": <max>, "windowSeconds": 60}, "tier": "<tier>", "retryAfterSeconds": 42}
 
     Examples:
-      | org    | tier     | max |
+      | client | tier     | max |
       | globex | standard | 100 |
       | acme   | premium  | 500 |
 
   @AC-9 @integration
   Scenario Outline: Rejects a write over the <tier> write limit with 429
     Given the clock reads 2026-01-01T00:00:18Z
-    And org "<org>" has made <max> POST requests in the current window
-    When client "<org>" sends DELETE /api/<org>/items/7
+    And client "<client>" has made <max> POST requests in the current window
+    When client "<client>" sends DELETE /api/<client>/items/7
     Then the response status is 429
     And the "Retry-After" header is "42"
-    And the body is {"error": "Too Many Requests", "message": "write limit of <max> requests per 60s exceeded for org <org>", "limit": {"name": "write", "max": <max>, "windowSeconds": 60}, "tier": "<tier>", "retryAfterSeconds": 42}
+    And the body is {"error": "Too Many Requests", "message": "write limit of <max> requests per 60s exceeded for client <client>", "limit": {"name": "write", "max": <max>, "windowSeconds": 60}, "tier": "<tier>", "retryAfterSeconds": 42}
 
     Examples:
-      | org    | tier     | max |
+      | client | tier     | max |
       | globex | standard | 20  |
       | acme   | premium  | 100 |
 
   @AC-10 @integration
   Scenario: Reads are still allowed when the write limit is exhausted
-    Given org "globex" has made 20 POST requests in the current window
+    Given client "globex" has made 20 POST requests in the current window
     When client "globex" sends GET /api/globex/hello
     Then the response status is 200
     And the "RateLimit-Limit" header is "100"
@@ -368,22 +368,22 @@ Feature: Tenant rate limiting
 
   @AC-11 @integration
   Scenario: Writes count toward the all limit
-    Given org "globex" has made 15 POST requests and 85 GET requests in the current window
+    Given client "globex" has made 15 POST requests and 85 GET requests in the current window
     When client "globex" sends GET /api/globex/hello
     Then the response status is 429
     And the body's "limit" is {"name": "all", "max": 100, "windowSeconds": 60}
 
   @AC-12 @integration
   Scenario: Rejected requests still consume quota
-    Given org "globex" has made 20 POST requests in the current window
-    And org "globex" has made 5 more POST requests that were rejected with 429
+    Given client "globex" has made 20 POST requests in the current window
+    And client "globex" has made 5 more POST requests that were rejected with 429
     When client "globex" sends GET /api/globex/hello
     Then the response status is 200
     And the "RateLimit-Remaining" header is "74"
 
   @AC-13 @integration
   Scenario: Reports the exceeded limit that resets last when both are exceeded
-    Given org "globex" has made 20 POST requests and 80 GET requests in the current window
+    Given client "globex" has made 20 POST requests and 80 GET requests in the current window
     When client "globex" sends POST /api/globex/items with body {"name": "x"}
     Then the response status is 429
     And the body's "limit" is {"name": "write", "max": 20, "windowSeconds": 60}
@@ -391,7 +391,7 @@ Feature: Tenant rate limiting
   @AC-14 @integration
   Scenario: Limits come from config, not code
     Given tier "standard" is configured to allow 3 requests ("all") and 1 write ("write") per window
-    And org "globex" has made 3 GET requests in the current window
+    And client "globex" has made 3 GET requests in the current window
     When client "globex" sends GET /api/globex/hello
     Then the response status is 429
     And the "RateLimit-Limit" header is "3"
@@ -399,23 +399,24 @@ Feature: Tenant rate limiting
   # --- Isolation ---
 
   @AC-15 @integration
-  Scenario: One org exhausting its limit does not affect another org
-    Given org "globex" has made 100 GET requests in the current window
+  Scenario: One client exhausting its limit does not affect another client
+    Given client "globex" has made 100 GET requests in the current window
     When client "acme" sends GET /api/acme/hello
     Then the response status is 200
     And the "RateLimit-Remaining" header is "499"
 
   @AC-16 @integration
-  Scenario: Client keys that map to the same org share its budget
+  Scenario: Client keys on the same tier have separate budgets
     Given client "globex" has made 100 GET requests in the current window
-    When client "globex-eu" sends GET /api/globex-eu/hello
-    Then the response status is 429
+    When client "initech" sends GET /api/initech/hello
+    Then the response status is 200
+    And the "RateLimit-Remaining" header is "99"
 
   # --- Window boundary ---
 
   @AC-17 @integration
   Scenario: The last millisecond of a window still belongs to it
-    Given org "globex" has made 100 GET requests in the current window
+    Given client "globex" has made 100 GET requests in the current window
     And the clock reads 2026-01-01T00:00:59.999Z
     When client "globex" sends GET /api/globex/hello
     Then the response status is 429
@@ -423,7 +424,7 @@ Feature: Tenant rate limiting
 
   @AC-18 @integration
   Scenario: A new window starts with fresh counts
-    Given org "globex" has made 100 GET requests in the current window
+    Given client "globex" has made 100 GET requests in the current window
     And the clock reads 2026-01-01T00:01:00.000Z
     When client "globex" sends GET /api/globex/hello
     Then the response status is 200
@@ -433,7 +434,7 @@ Feature: Tenant rate limiting
   @AC-19 @integration
   Scenario: Allows up to twice the limit across a window boundary
     Given the clock reads 2026-01-01T00:00:59Z
-    And org "globex" has made 100 GET requests in the current window
+    And client "globex" has made 100 GET requests in the current window
     And the clock reads 2026-01-01T00:01:00Z
     When client "globex" sends 100 GET requests to /api/globex/hello
     Then all 100 responses have status 200
@@ -452,7 +453,7 @@ Feature: Tenant rate limiting
   @AC-21 @integration
   Scenario: A backwards clock jump does not reset quota
     Given the clock reads 2026-01-01T00:01:10Z
-    And org "globex" has made 20 POST requests in the current window
+    And client "globex" has made 20 POST requests in the current window
     And the clock moves back to 2026-01-01T00:00:50Z
     When client "globex" sends POST /api/globex/items with body {"name": "x"}
     Then the response status is 429
@@ -463,9 +464,9 @@ Feature: Tenant rate limiting
   @AC-22 @integration
   Scenario: Logs each rejection as structured JSON
     Given the clock reads 2026-01-01T00:00:18Z
-    And org "globex" has made 20 POST requests in the current window
+    And client "globex" has made 20 POST requests in the current window
     When client "globex" sends POST /api/globex/items with body {"name": "x"}
-    Then a log line includes {"level": "warn", "event": "rate_limit.rejected", "time": "2026-01-01T00:00:18.000Z", "org": "globex", "tier": "standard", "limit": "write", "max": 20, "count": 21, "retryAfterSeconds": 42}
+    Then a log line includes {"level": "warn", "event": "rate_limit.rejected", "time": "2026-01-01T00:00:18.000Z", "clientKey": "globex", "tier": "standard", "limit": "write", "max": 20, "count": 21, "retryAfterSeconds": 42}
     And that line has the same "reqId" as a "request completed" line that includes {"level": "warn", "res": {"statusCode": 429}}
 
   @AC-23 @integration
@@ -483,7 +484,7 @@ Feature: Tenant rate limiting
     When client "globex" sends GET /api/globex/hello
     Then the response status is 200
     And the response has no "RateLimit-Limit" header
-    And a log line includes {"level": "error", "event": "rate_limit.store_error", "time": "2026-01-01T00:00:00.000Z", "org": "globex", "error": "store unavailable"}
+    And a log line includes {"level": "error", "event": "rate_limit.store_error", "time": "2026-01-01T00:00:00.000Z", "clientKey": "globex", "error": "store unavailable"}
 
   # --- Config validation ---
 
@@ -495,13 +496,13 @@ Feature: Tenant rate limiting
     Then createApp throws an Error with message <message>
 
     Examples:
-      | field                                  | value   | message                                                                     |
-      | the whole config                       | null    | "config must be an object, got null"                                        |
-      | windowSeconds                          | 0       | "windowSeconds must be a positive integer, got 0"                           |
-      | tiers                                  | {}      | "tiers must define at least one tier, got {}"                               |
-      | tiers.standard.write                   | -5      | "tiers.standard.write must be a positive integer, got -5"                   |
-      | clients.acme.org                       | ""      | "clients.acme.org must be a non-empty string, got \"\""                     |
-      | clients.acme.tier                      | "gold"  | "clients.acme.tier must be one of \"standard\", \"premium\", got \"gold\""  |
+      | field                | value     | message                                                                    |
+      | the whole config     | null      | "config must be an object, got null"                                       |
+      | windowSeconds        | 0         | "windowSeconds must be a positive integer, got 0"                          |
+      | tiers                | {}        | "tiers must define at least one tier, got {}"                              |
+      | tiers.standard.write | -5        | "tiers.standard.write must be a positive integer, got -5"                  |
+      | clients.acme         | "premium" | "clients.acme must be an object, got \"premium\""                          |
+      | clients.acme.tier    | "gold"    | "clients.acme.tier must be one of \"standard\", \"premium\", got \"gold\"" |
 ```
 
 ## Open questions

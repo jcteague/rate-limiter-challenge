@@ -40,7 +40,7 @@ All files are new unless marked. Line budgets are estimates of code lines, again
 | ----------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------ |
 | `src/shared/brand.ts`                     | A nominal-typing helper                                                   | `Brand`                                                                                 | 5      |
 | `src/config/rate-limit-config.ts`         | Config types and `parseRateLimitConfig` (orchestration)                   | types (§3.1), `parseRateLimitConfig`                                                    | 70     |
-| `src/config/config-validators.ts`         | Field-level validators and value formatting for error messages            | `requireObject`, `requirePositiveInt`, `requireNonEmptyString`, `describeValue`         | 50     |
+| `src/config/config-validators.ts`         | Field-level validators and value formatting for error messages            | `requireObject`, `requirePositiveInt`, `describeValue`                                  | 50     |
 | `src/clients/client-directory.ts`         | Looks up a client key                                                     | `ClientDirectory`, `InMemoryClientDirectory`                                            | 20     |
 | `src/clients/resolve-client.ts`           | Middleware: client key → `res.locals.client`, or 403                      | `resolveClient`, `getResolvedClient`, `ClientLocals`, `ClientKeyParams`                 | 45     |
 | `src/rate-limit/limit-names.ts`           | Limit names and read/write classification                                 | `LIMIT_NAMES`, `LimitName`, `RequestClass`, `classifyMethod`, `limitsFor`               | 30     |
@@ -84,7 +84,7 @@ Conventions, from CLAUDE.md and the TS advanced-types guidance:
 
 - Everything is `readonly`, and config objects are deeply readonly.
 - Variants are discriminated unions with a `kind` or `event` tag.
-- Brands give domain identifiers nominal types, so an `OrgId` can't be passed where a `ClientKey` is expected.
+- Brands give domain identifiers nominal types, so a `TierName` can't be passed where a `ClientKey` is expected.
 - Brand constructors exist **only** in the config parser, which is the one proven boundary where `as` is allowed.
 - Lookups use `ReadonlyMap`, not plain objects. That avoids catch-all record types, and it means `/api/constructor/hello` can't match an inherited `Object.prototype` property: it gets a 403.
 
@@ -94,7 +94,7 @@ Conventions, from CLAUDE.md and the TS advanced-types guidance:
 // src/shared/brand.ts
 declare const brandTag: unique symbol;
 
-/** Nominal wrapper: `Brand<string, "OrgId">` is a string that only the config parser can create. */
+/** Nominal wrapper: `Brand<string, "ClientKey">` is a string that only the config parser can create. */
 export type Brand<T, Name extends string> = T & { readonly [brandTag]: Name };
 ```
 
@@ -104,7 +104,6 @@ import type { Brand } from "../shared/brand.js";
 import type { LimitName } from "../rate-limit/limit-names.js";
 
 export type ClientKey = Brand<string, "ClientKey">;
-export type OrgId = Brand<string, "OrgId">;
 export type TierName = Brand<string, "TierName">;
 export type PositiveInt = Brand<number, "PositiveInt">;
 
@@ -119,7 +118,6 @@ export interface TierPolicy {
 /** A client with its tier already resolved, so nothing downstream does a lookup that might miss. */
 export interface ClientRecord {
   readonly key: ClientKey;
-  readonly org: OrgId;
   readonly tier: TierPolicy;
 }
 
@@ -134,7 +132,7 @@ export interface RateLimitConfig {
 export interface RateLimitConfigFile {
   readonly windowSeconds: number;
   readonly tiers: { readonly [tier: string]: { readonly [Name in LimitName]: number } };
-  readonly clients: { readonly [key: string]: { readonly org: string; readonly tier: string } };
+  readonly clients: { readonly [key: string]: { readonly tier: string } };
 }
 
 export function parseRateLimitConfig(input: unknown): RateLimitConfig;
@@ -145,7 +143,7 @@ export function parseRateLimitConfig(input: unknown): RateLimitConfig;
 1. `requireObject(input, "config")`.
 2. `windowSeconds`: `requirePositiveInt`.
 3. `tiers`: `requireObject`; zero own keys → `tiers must define at least one tier, got {}`. For each `[name, raw]` of `Object.entries`: `requireObject(raw, "tiers.<name>")`, then `requirePositiveInt` for each of `LIMIT_NAMES` (`tiers.<name>.<limit>`). Build `Map<TierName, TierPolicy>`.
-4. `clients`: `requireObject`. For each entry: `requireNonEmptyString(org)`. `tier` must be a key of the tier map, otherwise `clients.<k>.tier must be one of "standard", "premium", got "gold"` (names quoted, in file order). Build `Map<ClientKey, ClientRecord>` with the `TierPolicy` object itself, not its name.
+4. `clients`: `requireObject`. For each entry: `requireObject(entry, "clients.<k>")`. `tier` must be a key of the tier map, otherwise `clients.<k>.tier must be one of "standard", "premium", got "gold"` (names quoted, in file order). Build `Map<ClientKey, ClientRecord>` with the `TierPolicy` object itself, not its name.
 5. Return a frozen `RateLimitConfig`.
 
 `describeValue(value: unknown): string` returns `"undefined"` for `undefined`, and `JSON.stringify(value)` otherwise. It covers every example in the spec: `null`, `0`, `{}`, `-5`, `""`, `"gold"`, `1.5`.
@@ -158,7 +156,6 @@ export function requireObject(
   path: string,
 ): asserts value is Readonly<Record<string, unknown>>;
 export function requirePositiveInt(value: unknown, path: string): PositiveInt; // Number.isInteger(v) && v > 0
-export function requireNonEmptyString(value: unknown, path: string): string;
 ```
 
 ### 3.2 Limit names and classification (`src/rate-limit/limit-names.ts`)
@@ -168,7 +165,6 @@ export const LIMIT_NAMES = ["all", "write"] as const;
 export type LimitName = (typeof LIMIT_NAMES)[number]; // "all" | "write"
 
 const WRITE_METHODS = ["POST", "PUT", "PATCH", "DELETE"] as const;
-export type WriteMethod = (typeof WRITE_METHODS)[number];
 
 export type RequestClass = "read" | "write";
 
@@ -191,9 +187,9 @@ export function limitsFor(requestClass: RequestClass): readonly [LimitName, ...L
 ### 3.3 Store (`src/rate-limit/rate-limit-store.ts`)
 
 ```ts
-/** Counter key per org and limit. Counters are per org, not per client key (spec decision: shared budget). */
-export type CounterKey = `org:${OrgId}:${LimitName}`;
-export function counterKey(org: OrgId, limit: LimitName): CounterKey;
+/** Counter key per client key and limit. Each key has its own budget (spec 001, decision 19). */
+export type CounterKey = `client:${ClientKey}:${LimitName}`;
+export function counterKey(key: ClientKey, limit: LimitName): CounterKey;
 
 export interface WindowCount {
   /** Requests counted in the window, including this one (increment-then-check). */
@@ -205,7 +201,7 @@ export interface WindowCount {
 /**
  * Owned store boundary. Async so a Redis implementation (INCR + PEXPIRE, or a Lua script)
  * can replace the in-memory one without changing callers. The key is a plain string because
- * the store knows nothing about orgs.
+ * the store knows nothing about clients.
  */
 export interface RateLimitStore {
   increment(key: string, windowMs: number, now: number): Promise<WindowCount>;
@@ -229,7 +225,7 @@ entry.count += 1                                              // same window, or
 return { count: entry.count, resetAt: entry.windowStart + windowMs }   // the window never moves backwards
 ```
 
-- Memory is bounded by the counter keys (orgs × 2), so there's no eviction. The README explains why.
+- Memory is bounded by the counter keys (client keys × 2), so there's no eviction. The README explains why.
 - The mutable `entry` object is private state, and only `WindowCount` (readonly) leaves the class.
 
 ### 3.4 Evaluation (`src/rate-limit/evaluate-limits.ts`)
@@ -273,7 +269,7 @@ export function pickExceededLimit(usages: NonEmpty<LimitUsage>): LimitUsage | un
 
 `evaluateLimits`:
 
-1. Map `limitsFor(requestClass)` to `store.increment(counterKey(org, name), windowMs, now)` and await them with `Promise.all`. Every applicable counter is incremented, even when another one is already exceeded (spec decision 7: rejected requests consume quota).
+1. Map `limitsFor(requestClass)` to `store.increment(counterKey(client.key, name), windowMs, now)` and await them with `Promise.all`. Every applicable counter is incremented, even when another one is already exceeded (spec decision 7: rejected requests consume quota).
 2. If any increment rejects, return `{ kind: "unenforced", cause }`. That's fail open (decision 11). This `try/catch` turns an error into an outcome; it isn't there just to call `next(err)`, so CLAUDE.md's Express 5 rule doesn't apply.
 3. Build the `LimitUsage`s in `LIMIT_NAMES` order.
 4. If `pickExceededLimit` finds one, return `rejected`; otherwise return `allowed` with `pickBindingLimit`.
@@ -328,7 +324,7 @@ export function buildTooManyRequestsBody(
 | `RateLimit-Policy`                              | `usages.map(u => `${u.max};w=${windowSeconds};name="${u.name}"`).join(", ")` |
 | `Retry-After` (429 only, set by the middleware) | equal to `RateLimit-Reset`                                                   |
 
-The 429 message is `` `${name} limit of ${max} requests per ${windowSeconds}s exceeded for org ${org}` ``.
+The 429 message is `` `${name} limit of ${max} requests per ${windowSeconds}s exceeded for client ${clientKey}` ``.
 
 ### 3.6 Client resolution (`src/clients/*`)
 
@@ -393,14 +389,14 @@ export function createLogger(options: CreateLoggerOptions): Logger;
 export type LogEvent =
   | {
       readonly event: "rate_limit.rejected";
-      readonly org: OrgId;
+      readonly clientKey: ClientKey;
       readonly tier: TierName;
       readonly limit: LimitName;
       readonly max: number;
       readonly count: number;
       readonly retryAfterSeconds: number;
     }
-  | { readonly event: "rate_limit.store_error"; readonly org: OrgId; readonly error: string }
+  | { readonly event: "rate_limit.store_error"; readonly clientKey: ClientKey; readonly error: string }
   | { readonly event: "client.unknown_key"; readonly clientKey: string };
 
 type EventName = LogEvent["event"];
@@ -531,12 +527,12 @@ sequenceDiagram
     RC->>HL: req.log.warn(client.unknown_key)
     RC-->>C: 403 {"error":"Forbidden",...}
   else known key
-    CD-->>RC: ClientRecord {org: globex, tier: standard}
+    CD-->>RC: ClientRecord {key: globex, tier: standard}
     RC->>RL: res.locals.client = record; next()
     RL->>EV: evaluateLimits({ client, requestClass: "write", now })
     par for each applicable limit
-      EV->>ST: increment("org:globex:all", 60000, now)
-      EV->>ST: increment("org:globex:write", 60000, now)
+      EV->>ST: increment("client:globex:all", 60000, now)
+      EV->>ST: increment("client:globex:write", 60000, now)
     end
     alt store rejects
       ST-->>EV: Error("store unavailable")
@@ -608,7 +604,7 @@ export function sendRequests(
 
 Tests assert log lines with `expect(logs.lines).toContainEqual(expect.objectContaining({...}))`. That's the spec's "a log line includes".
 
-Setup steps such as "org globex has made N requests" go through HTTP with `sendRequests`, never by seeding the store, because the spec allows only observable behavior. Premium's 500 requests take well under a second with supertest.
+Setup steps such as "client globex has made N requests" go through HTTP with `sendRequests`, never by seeding the store, because the spec allows only observable behavior. Premium's 500 requests take well under a second with supertest.
 
 ## 6. Acceptance criteria → components
 
@@ -619,7 +615,7 @@ Setup steps such as "org globex has made N requests" go through HTTP with `sendR
 | 3     | app mount path                                                                    | `app.test.ts`                           |
 | 4–6   | `classifyMethod`, `evaluateLimits`, `pickBindingLimit`, `buildRateLimitHeaders`   | `rate-limit/rate-limit-headers.test.ts` |
 | 7–14  | `evaluateLimits`, `pickExceededLimit`, `buildTooManyRequestsBody`, parser (AC-14) | `rate-limit/tier-limits.test.ts`        |
-| 15–16 | `counterKey` (per org)                                                            | `rate-limit/tier-limits.test.ts`        |
+| 15–16 | `counterKey` (per client key)                                                     | `rate-limit/tier-limits.test.ts`        |
 | 17–19 | `MemoryFixedWindowStore` alignment, `secondsUntil`                                | `rate-limit/window-timing.test.ts`      |
 | 20    | store atomicity                                                                   | `rate-limit/window-timing.test.ts`      |
 | 21    | store's "never move backwards" rule                                               | `rate-limit/window-timing.test.ts`      |

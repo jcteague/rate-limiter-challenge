@@ -2,7 +2,6 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   describeValue,
-  requireNonEmptyString,
   requireObject,
   requirePositiveInt,
 } from "../../src/config/config-validators.js";
@@ -16,8 +15,6 @@ const notAPositiveInt = fc.oneof(
   fc.constant(null),
   fc.constant(undefined),
 );
-
-const notAString = fc.oneof(fc.integer(), fc.boolean(), fc.constant(null), fc.constant(undefined));
 
 /** A class instance: an object, but not one JSON.parse could produce. */
 class ConfigShapedClass {
@@ -90,26 +87,6 @@ describe("requirePositiveInt", () => {
       fc.property(notAPositiveInt, (value) => {
         expect(() => requirePositiveInt(value, "tiers.standard.all")).toThrow(
           new Error(`tiers.standard.all must be a positive integer, got ${jsonText(value)}`),
-        );
-      }),
-    );
-  });
-});
-
-describe("requireNonEmptyString", () => {
-  it("returns any non-empty string unchanged", () => {
-    fc.assert(
-      fc.property(fc.string({ minLength: 1 }), (value) => {
-        expect(requireNonEmptyString(value, "org")).toBe(value);
-      }),
-    );
-  });
-
-  it("rejects the empty string and any non-string, naming the path and the value", () => {
-    fc.assert(
-      fc.property(fc.oneof(fc.constant(""), notAString), (value) => {
-        expect(() => requireNonEmptyString(value, "clients.acme.org")).toThrow(
-          new Error(`clients.acme.org must be a non-empty string, got ${jsonText(value)}`),
         );
       }),
     );

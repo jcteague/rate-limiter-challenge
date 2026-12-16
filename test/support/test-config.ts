@@ -8,8 +8,8 @@ export const TEST_CONFIG_FILE: RateLimitConfigFile = {
     premium: { all: 500, write: 100 },
   },
   clients: {
-    acme: { org: "acme", tier: "premium" },
-    globex: { org: "globex", tier: "standard" },
-    "globex-eu": { org: "globex", tier: "standard" },
+    acme: { tier: "premium" },
+    globex: { tier: "standard" },
+    initech: { tier: "standard" },
   },
 };

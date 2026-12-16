@@ -2,14 +2,12 @@ import type { Brand } from "../shared/brand.js";
 import type { LimitName } from "../rate-limit/limit-names.js";
 import {
   describeValue,
-  requireNonEmptyString,
   requireObject,
   requirePositiveInt,
   type PositiveInt,
 } from "./config-validators.js";
 
 export type ClientKey = Brand<string, "ClientKey">;
-export type OrgId = Brand<string, "OrgId">;
 export type TierName = Brand<string, "TierName">;
 
 /** One max per limit name. A mapped type, so adding a LimitName forces every tier to define it. */
@@ -23,7 +21,6 @@ export interface TierPolicy {
 /** A client with its tier already resolved, so nothing downstream does a lookup that might miss. */
 export interface ClientRecord {
   readonly key: ClientKey;
-  readonly org: OrgId;
   readonly tier: TierPolicy;
 }
 
@@ -38,7 +35,7 @@ export interface RateLimitConfig {
 export interface RateLimitConfigFile {
   readonly windowSeconds: number;
   readonly tiers: Readonly<Record<string, Readonly<Record<LimitName, number>>>>;
-  readonly clients: Readonly<Record<string, { readonly org: string; readonly tier: string }>>;
+  readonly clients: Readonly<Record<string, { readonly tier: string }>>;
 }
 
 /**
@@ -97,9 +94,8 @@ function parseClient(
 ): ClientRecord {
   const path = `clients.${key}`;
   requireObject(value, path);
-  const org = requireNonEmptyString(value.org, `${path}.org`) as OrgId;
   const tier = findTier(value.tier, `${path}.tier`, tiers);
-  return Object.freeze({ key: key as ClientKey, org, tier });
+  return Object.freeze({ key: key as ClientKey, tier });
 }
 
 function findTier(

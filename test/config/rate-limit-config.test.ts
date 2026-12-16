@@ -26,13 +26,9 @@ const validConfigFile: fc.Arbitrary<RateLimitConfigFile> = fc
   })
   .chain((base) =>
     fc
-      .dictionary(
-        name,
-        fc.record({ org: name, tier: fc.constantFrom(...Object.keys(base.tiers)) }),
-        {
-          maxKeys: 5,
-        },
-      )
+      .dictionary(name, fc.record({ tier: fc.constantFrom(...Object.keys(base.tiers)) }), {
+        maxKeys: 5,
+      })
       .map((generatedClients) => ({ ...base, clients: generatedClients })),
   );
 
@@ -49,9 +45,8 @@ describe("parseRateLimitConfig", () => {
 
     expect(config.windowSeconds).toBe(60);
     expect([...config.tiers.keys()]).toEqual(["standard", "premium"]);
-    expect(clientByKey(config, "globex-eu")).toEqual({
-      key: "globex-eu",
-      org: "globex",
+    expect(clientByKey(config, "initech")).toEqual({
+      key: "initech",
       tier: { name: "standard", limits: { all: 100, write: 20 } },
     });
     expect(clientByKey(config, "acme")?.tier).toBe(
@@ -79,7 +74,7 @@ describe("parseRateLimitConfig", () => {
     const config = parseRateLimitConfig(TEST_CONFIG_FILE);
     const inheritedTier = {
       ...TEST_CONFIG_FILE,
-      clients: { acme: { org: "acme", tier: "toString" } },
+      clients: { acme: { tier: "toString" } },
     };
 
     expect(clientByKey(config, "constructor")).toBeUndefined();
@@ -103,7 +98,7 @@ describe("parseRateLimitConfig", () => {
     );
   });
 
-  it("parses any valid config, keeping each tier's limits and each client's org and tier", () => {
+  it("parses any valid config, keeping each tier's limits and each client's tier", () => {
     fc.assert(
       fc.property(validConfigFile, (file) => {
         const config = parseRateLimitConfig(file);
@@ -113,7 +108,6 @@ describe("parseRateLimitConfig", () => {
         expect(config.clients.size).toBe(Object.keys(file.clients).length);
         for (const [key, entry] of Object.entries(file.clients)) {
           const client = clientByKey(config, key);
-          expect(client?.org).toBe(entry.org);
           expect(client?.tier.name).toBe(entry.tier);
           expect(client?.tier.limits).toEqual(file.tiers[entry.tier]);
         }

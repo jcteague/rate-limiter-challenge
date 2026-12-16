@@ -348,10 +348,8 @@ export interface ClientKeyParams {
   readonly clientKey: string;
 }
 
-/** Typed res.locals for every handler mounted after the resolver. */
-export interface ClientLocals {
-  client?: ClientRecord;
-}
+/** Typed res.locals for every handler mounted after the resolver. A type alias: LocalsObj needs an index signature. */
+export type ClientLocals = { client?: ClientRecord };
 
 export interface ResolveClientOptions {
   readonly directory: ClientDirectory;
@@ -362,7 +360,8 @@ export function resolveClient(
 ): RequestHandler<ClientKeyParams, unknown, unknown, ParsedQs, ClientLocals>;
 
 /** Throws when the resolver didn't run, so a wiring bug becomes a 500 and not a silent pass-through. */
-export function getResolvedClient(res: Response<unknown, ClientLocals>): ClientRecord;
+// Takes only `locals`, so an Express Response fits and a unit test can pass { locals: {} }.
+export function getResolvedClient(res: { readonly locals: ClientLocals }): ClientRecord;
 ```
 
 `res.locals` is typed through Express's `LocalsObj` generic, not a global `Express.Locals` augmentation. With augmentation, `res.locals` is `Record<string, any> & Locals` and `client` collapses to `any`. With the generic, `client` keeps its real type, with no guard or cast.

@@ -1,6 +1,6 @@
 # 001: Tenant rate limiting
 
-- **Status:** Draft
+- **Status:** Ready
 - **Created:** 2026-12-15
 
 ## Outcome
@@ -235,6 +235,7 @@ Headers: see Interface.
 | 15 | No rate-limit headers when failing open | Their absence tells the client limiting wasn't enforced. |
 | 16 | All scenarios `@integration` | Every behavior is visible in one process. Multi-instance behavior has no shared store to test. |
 | 17 | `pino` + `pino-http`, with no wrapper interface; `createLogger` owns the settings | A standard, typed logger. Request logs and `reqId` correlation come for free. Method and path are in the request line, not repeated in each event. |
+| 18 | AC-25 tests `parseRateLimitConfig` directly, at the integration level | The thrown message is the contract. Spawning `server.ts` (e2e) adds cost and proves nothing more. |
 
 ## Acceptance criteria
 
@@ -488,6 +489,7 @@ Feature: Tenant rate limiting
 
   @AC-25 @integration
   Scenario Outline: Rejects invalid config with a message naming the bad value
+    Config is parsed in server.ts before createApp, so the thrown message is the observable outcome; the process exits with it before listening.
     Given a valid config where <field> is set to <value>
     When the config is parsed with parseRateLimitConfig
     Then it throws an Error with message <message>
@@ -504,4 +506,4 @@ Feature: Tenant rate limiting
 
 ## Open questions
 
-- Awaiting confirmation of the acceptance criteria (see the review round).
+- None

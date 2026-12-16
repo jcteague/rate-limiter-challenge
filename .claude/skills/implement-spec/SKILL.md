@@ -48,7 +48,7 @@ Write every test for the cycle before any production code.
 
 - **Acceptance criteria:** one test per `@AC-n` scenario.
   - Name it exactly `"AC-n: <scenario title>"`.
-  - A `Scenario Outline` becomes one `it.each` test named for the scenario, with one case per `Examples` row.
+  - A `Scenario Outline` is still **one** test with exactly that name (CLAUDE.md). Don't use `it.each`, and don't add a row suffix to the name. Instead, loop over the `Examples` rows inside the test, and label each assertion with its row (`expect(actual, "<row>")`) so a failure names the row.
   - Drive it through `supertest` against `createApp()`, with the named fakes from the design (`FakeClock`, `LogCapture` and so on).
   - Assert only what the scenario observes: status, headers, body, log lines.
   - Set up state through HTTP, never by seeding internals.
@@ -84,6 +84,7 @@ Report the red results to the user in a compact table (test → failure reason) 
 - Don't add behavior that no test asks for.
 - Never change a test's assertions just to make it pass. If a test is wrong, say why, fix it, and confirm it fails for the right reason first.
 - Run the **whole** suite (`npm test`). Every test must pass, including earlier cycles' tests.
+- Run `npm run format`, so the refactor and review see formatted code.
 
 ### 3.3 Refactor: a separate-context simplifier
 
@@ -103,6 +104,7 @@ Report the red results to the user in a compact table (test → failure reason) 
 - If something fails, fix the simplifier's change, or revert that change if it can't be fixed without altering behavior.
 - Never fix a failure by changing a test's expectations.
 - Rerun until everything is green.
+- Run `npm run format` once more before moving on.
 
 ## 4. After all cycles
 
@@ -134,7 +136,7 @@ That is `fallow mutation --function-scope --typecheck --survivor-causes --min-sc
 - **Survived** or **no_coverage** mutants fail the gate. For each one, use `npx fallow mutation inspect` / `tasks` and the `cause` to see what the tests miss.
   - Write a test that kills it. The test must fail against the mutant and pass against the real code.
   - Prefer strengthening an assertion, or adding a property, over adding another example.
-- Rerun only the open mutants with `npx fallow mutation --recheck`, then do a full run at the end.
+- After adding the killing tests, rerun the full command. Don't use `--recheck`: fallow refuses it while production changes are uncommitted. A full rerun is fast, because fallow caches the results of unchanged mutants.
 - **Equivalent mutants**: a mutant counts as equivalent only if no input could ever tell it apart from the original. Record it in `specs/NNN-<slug>.mutation-verdicts.json` (fallow's verdict document, passed with `--verdicts`), with a reason for each one. Then list every equivalent mutant and its reason to the user in the final report. "Hard to test" isn't a reason.
 - A `compile_error` from `--typecheck` leaves the score and needs nothing more.
 
@@ -145,6 +147,8 @@ The gate passes when the score is 100% and no mutant has `survived` or `no_cover
 Spawn a `general-purpose` agent. Tell it to:
 
 1. Invoke the `code-review` skill with the Skill tool at level `high`, against the changes on this branch since `BASE`.
+   - Uncommitted new files don't show in `git diff`. List them by path in the prompt (`git ls-files --others --exclude-standard`), and tell the agent to review them in full. Leave out files that aren't part of the change.
+   - Formatting isn't a review finding; Gate 4 handles it.
 2. Return **every** finding as a JSON array of `{ severity, file, line, summary, failure_scenario }`:
    - `severity` is `important` (a bug the change adds or makes worse), `pre_existing` or `nit`
    - return the findings only; apply no fixes

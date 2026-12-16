@@ -174,6 +174,8 @@ Every log line is one JSON object from pino with `level` (a label), `time` (ISO 
 
 **Request log (`pino-http`):** one `request completed` line per request, with `req`, `res`, `responseTime` and `reqId`.
 
+- A request the client dropped before the response finished gets pino-http's `request aborted` line instead. Its status is Express's default 200, so the message is the only thing that marks it.
+
 - The level comes from `customLogLevel`: `warn` for 4xx (including 429), `error` for 5xx and `info` otherwise.
 - `/health` isn't logged (`autoLogging.ignore`), so load-balancer probes don't flood the log.
 
@@ -195,6 +197,7 @@ Headers: see Interface.
 - Sliding window, token bucket or cost-weighted requests.
 - Limiting by IP or `X-Forwarded-For`.
 - Metrics endpoints.
+- An error-handling middleware that records a route's thrown error on the request log. Without it, a 5xx `request completed` line carries pino-http's stand-in `err` ("failed with status code 500"), not the real error. The README names it.
 - A circuit breaker around the store that falls back to a local in-memory store after repeated failures. Deferred to a later spec. The README names it as the answer to a persistent store outage.
 - A shared store (Redis). The README describes what changes.
 - Testing multi-instance behavior; the README documents it.
@@ -211,6 +214,7 @@ Headers: see Interface.
   - the fixed-window 2× burst
   - client keys in URLs are spoofable and show up in logs
   - config changes need a restart
+  - a 5xx request log line doesn't carry the error the route threw (see Out of scope)
   - what changes with Redis: a shared store, atomic Lua, server-side time, and a circuit breaker with the in-memory store as its fallback
 
 ## Decisions

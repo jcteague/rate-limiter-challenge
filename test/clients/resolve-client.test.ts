@@ -10,6 +10,7 @@ import {
 import { parseRateLimitConfig } from "../../src/config/rate-limit-config.js";
 import { createHttpLogger } from "../../src/logging/http-logger.js";
 import { createCapturedLogger } from "../support/captured-logger.js";
+import { buildTestApp } from "../support/test-app.js";
 import { testClient } from "../support/test-clients.js";
 import { TEST_CONFIG_FILE } from "../support/test-config.js";
 
@@ -34,6 +35,24 @@ function buildResolvingApp() {
 }
 
 describe("resolveClient", () => {
+  it("AC-2: Rejects an unknown client key with 403 and logs it", async () => {
+    const { app, logs } = buildTestApp();
+
+    const res = await request(app).get("/api/nope/hello");
+
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "Forbidden", message: 'unknown client key "nope"' });
+    expect(res.headers).not.toHaveProperty("ratelimit-limit");
+    expect(logs.lines).toContainEqual(
+      expect.objectContaining({
+        level: "warn",
+        event: "client.unknown_key",
+        time: "2026-01-01T00:00:00.000Z",
+        clientKey: "nope",
+      }),
+    );
+  });
+
   it("passes a known client on to the next handler in res.locals", async () => {
     const { app } = buildResolvingApp();
 

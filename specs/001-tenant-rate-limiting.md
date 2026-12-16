@@ -198,6 +198,8 @@ Headers: see Interface.
 - Limiting by IP or `X-Forwarded-For`.
 - Metrics endpoints.
 - An error-handling middleware that records a route's thrown error on the request log. Without it, a 5xx `request completed` line carries pino-http's stand-in `err` ("failed with status code 500"), not the real error. The README names it.
+- A JSON error response for errors Express handles itself. A malformed JSON body (400) and the 500 when the limiter runs without the resolver get Express's default HTML error page, which includes the stack trace unless `NODE_ENV` is `production`. The README names it.
+- Excluding variants of the health check path from the request log. Only the exact URL `/health` is skipped, so `/health?probe=1` and `/health/` are logged. The README names it.
 - A circuit breaker around the store that falls back to a local in-memory store after repeated failures. Deferred to a later spec. The README names it as the answer to a persistent store outage.
 - A shared store (Redis). The README describes what changes.
 - Testing multi-instance behavior; the README documents it.
@@ -215,6 +217,8 @@ Headers: see Interface.
   - client keys in URLs are spoofable and show up in logs
   - config changes need a restart
   - a 5xx request log line doesn't carry the error the route threw (see Out of scope)
+  - Express's own errors (a malformed JSON body, a wiring 500) are answered with an HTML page that shows the stack trace outside production (see Out of scope)
+  - only the exact URL `/health` is left out of the request log (see Out of scope)
   - what changes with Redis: a shared store, atomic Lua, server-side time, and a circuit breaker with the in-memory store as its fallback
 
 ## Decisions

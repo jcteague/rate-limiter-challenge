@@ -112,11 +112,11 @@ Tier names are free-form: any key under `tiers` is a tier.
 
 ### Options
 
-`createApp(options)` receives already-parsed config, so tests pass it inline and only `server.ts` touches the filesystem and env.
+`createApp(options)` receives the raw config object (the parsed JSON, not yet validated) and validates it with `parseRateLimitConfig` before building anything. An invalid config therefore throws from `createApp`. Tests pass config inline, and only `server.ts` touches the filesystem and env.
 
 | Option | Type | Default | Validation (error message includes the bad value) |
 | --- | --- | --- | --- |
-| `config` | `RateLimitConfig` (from `parseRateLimitConfig`) | required | see below |
+| `config` | `unknown`: the raw config object, in the config file's shape | required | validated inside `createApp` by `parseRateLimitConfig`; see below |
 | `now` | `() => number` | `Date.now` | none |
 | `logger` | pino `Logger`, built by `createLogger({ now, destination })` | `createLogger({ now })`, writing JSON lines to stdout | none |
 | `store` | `RateLimitStore` | `new MemoryFixedWindowStore()` | none |
@@ -125,7 +125,7 @@ Tier names are free-form: any key under `tiers` is a tier.
 
 | Field | Rule | Example message |
 | --- | --- | --- |
-| root | an object | `config must be an object, got null` |
+| root, `tiers`, `clients` and each entry | a plain object, as `JSON.parse` produces (not null, an array, a Map or a class instance) | `config must be an object, got null`; `tiers must be an object, got a Map` |
 | `windowSeconds` | positive integer | `windowSeconds must be a positive integer, got 0` |
 | `tiers` | object with at least one tier | `tiers must define at least one tier, got {}` |
 | `tiers.<t>.all`, `tiers.<t>.write` | positive integer | `tiers.standard.write must be a positive integer, got -5` |
@@ -154,7 +154,7 @@ Both stores are async so a Redis store (`INCR` + `PEXPIRE`, or a Lua script) can
 
 ## Errors and failure modes
 
-- **Invalid configuration:** `parseRateLimitConfig` throws an `Error` naming the field, the bad value and what was expected (table above). `server.ts` lets it crash the process before it listens.
+- **Invalid configuration:** `createApp` throws the `Error` from `parseRateLimitConfig`, which names the field, the bad value and what was expected (table above). `server.ts` lets it crash the process before it listens.
 - **Unknown client key:** `403` with the key in the message, plus a `client.unknown_key` log line. Nothing is counted.
 - **Missing client key** (`/api` or `/api/`): never reaches the `/api/:clientKey` mount, so Express returns its default `404` with no rate-limit headers.
 - **Malformed JSON body:** `express.json()` responds `400` before the resolver runs. Nothing is counted.
@@ -226,7 +226,7 @@ Headers: see Interface.
 | 6 | Classification by method only; PATCH counts as a write | Matches the brief. Per-route overrides are deferred. |
 | 7 | Increment-then-check; rejected requests consume quota | Atomic, matches Redis `INCR`, and punishes clients that keep hammering. `Retry-After` is unaffected. |
 | 8 | A 429 reports the exceeded limit that resets last | Retrying any earlier would fail anyway. |
-| 9 | Config in a JSON file, validated at startup; `createApp` takes parsed config | Adjustable without code changes. File and env access stay in `server.ts`. |
+| 9 | Config in a JSON file; `createApp` takes the raw config and validates it | Adjustable without code changes. File and env access stay in `server.ts`. Validating inside `createApp` makes invalid config observable at the app boundary. |
 | 10 | Async owned `RateLimitStore` | A Redis store drops in without changing the middleware. |
 | 11 | Fail open on store error | An outage of the limiter must not become an outage of the API. |
 | 12 | No circuit breaker in this spec | Keeps the build within budget. It's deferred, and the README covers it. |
@@ -235,7 +235,7 @@ Headers: see Interface.
 | 15 | No rate-limit headers when failing open | Their absence tells the client limiting wasn't enforced. |
 | 16 | All scenarios `@integration` | Every behavior is visible in one process. Multi-instance behavior has no shared store to test. |
 | 17 | `pino` + `pino-http`, with no wrapper interface; `createLogger` owns the settings | A standard, typed logger. Request logs and `reqId` correlation come for free. Method and path are in the request line, not repeated in each event. |
-| 18 | AC-25 tests `parseRateLimitConfig` directly, at the integration level | The thrown message is the contract. Spawning `server.ts` (e2e) adds cost and proves nothing more. |
+| 18 | AC-25 runs through `createApp`: invalid config makes it throw | A true integration test with no port. The thrown message is what `server.ts` prints before it exits, so spawning `server.ts` (e2e) would prove nothing more. |
 
 ## Acceptance criteria
 
@@ -489,10 +489,10 @@ Feature: Tenant rate limiting
 
   @AC-25 @integration
   Scenario Outline: Rejects invalid config with a message naming the bad value
-    Config is parsed in server.ts before createApp, so the thrown message is the observable outcome; the process exits with it before listening.
+    createApp validates its config before building the app, so the thrown message is the observable outcome; server.ts exits with it before listening.
     Given a valid config where <field> is set to <value>
-    When the config is parsed with parseRateLimitConfig
-    Then it throws an Error with message <message>
+    When createApp is called with that config
+    Then createApp throws an Error with message <message>
 
     Examples:
       | field                                  | value   | message                                                                     |

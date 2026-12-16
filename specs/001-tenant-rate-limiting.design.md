@@ -9,9 +9,10 @@
 ```mermaid
 flowchart LR
   subgraph server.ts
-    F[config/rate-limits.json] --> P[parseRateLimitConfig]
+    F[config/rate-limits.json]
   end
-  P -->|RateLimitConfig| A[createApp]
+  F -->|raw config| A[createApp]
+  A -->|validate| P[parseRateLimitConfig]
   A --> L[httpLogger<br/>pino-http]
   L --> H[GET /health]
   L --> J[express.json]
@@ -52,7 +53,7 @@ All files are new unless marked. Line budgets are estimates of code lines, again
 | `src/logging/log-events.ts`               | Typed event lines and their levels                                        | `LogEvent`, `logEvent`                                                                  | 30     |
 | `src/api/api-router.ts`                   | Stub hello and item routes                                                | `createApiRouter`                                                                       | 30     |
 | `src/app.ts` (changed)                    | Builds the app from options                                               | `createApp`, `AppOptions`                                                               | 35     |
-| `src/server.ts` (changed)                 | Reads env and file, parses config, listens                                | none                                                                                    | 15     |
+| `src/server.ts` (changed)                 | Reads env and the config file, passes the raw config to `createApp`, listens | none                                                                                    | 15     |
 | `config/rate-limits.json`                 | Default config (spec "Config file")                                       | none                                                                                    | none   |
 | `README.md`                               | The 11pm reader's guide (spec "Out of scope" lists its contents)          | none                                                                                    | none   |
 
@@ -65,13 +66,13 @@ Tests:
 | `test/fakes/failing-store.ts`                                                                                               | `FailingStore`                                                                               |
 | `test/support/test-config.ts`                                                                                               | `TEST_CONFIG_FILE`, the spec's Background config in file shape, and `testConfig(overrides?)` |
 | `test/support/test-app.ts`                                                                                                  | `buildTestApp()` and `sendRequests()`                                                        |
-| `test/app.test.ts` (changed)                                                                                                | AC-1, AC-3, AC-23                                                                            |
+| `test/app.test.ts` (changed)                                                                                                | AC-1, AC-3, AC-23, AC-25                                                                            |
 | `test/clients/resolve-client.test.ts`                                                                                       | AC-2, plus unit tests for `getResolvedClient` and `InMemoryClientDirectory`                  |
 | `test/rate-limit/rate-limit-headers.test.ts`                                                                                | AC-4, AC-5, AC-6                                                                             |
 | `test/rate-limit/tier-limits.test.ts`                                                                                       | AC-7 to AC-16                                                                                |
 | `test/rate-limit/window-timing.test.ts`                                                                                     | AC-17 to AC-21                                                                               |
 | `test/rate-limit/rate-limit-logging.test.ts`                                                                                | AC-22, AC-24                                                                                 |
-| `test/config/rate-limit-config.test.ts`                                                                                     | AC-25, plus validator unit tests                                                             |
+| `test/config/rate-limit-config.test.ts`                                                                                     | Parser and validator unit and property tests                                                             |
 | `test/rate-limit/evaluate-limits.test.ts`, `rate-limit-store.test.ts`, `rate-limit-response.test.ts`, `limit-names.test.ts` | Unit tests of the pure pieces (tie-breaks, clamping, skew)                                   |
 | `test/logging/http-logger.test.ts`                                                                                          | `requestLogLevel` unit test                                                                  |
 
@@ -463,7 +464,7 @@ The `switch` ends with a `never` check (`const unreachable: never = outcome`), s
 ```ts
 // src/app.ts
 export interface AppOptions {
-  readonly config: RateLimitConfig;
+  readonly config: unknown; // raw config in the file's shape; validated by parseRateLimitConfig
   readonly now?: () => number; // default Date.now
   readonly logger?: Logger; // default createLogger({ now })
   readonly store?: RateLimitStore; // default new MemoryFixedWindowStore()
@@ -471,6 +472,8 @@ export interface AppOptions {
 
 export function createApp(options: AppOptions): Express;
 ```
+
+`createApp` first runs `const config = parseRateLimitConfig(options.config)`, so an invalid config throws before any middleware exists (AC-25).
 
 Mount order. The order is the behavior: `/health` must come before the resolver.
 
@@ -500,10 +503,10 @@ app.use(
 ```ts
 const configPath = process.env.RATE_LIMIT_CONFIG ?? "config/rate-limits.json";
 const raw: unknown = JSON.parse(readFileSync(configPath, "utf8"));
-createApp({ config: parseRateLimitConfig(raw) }).listen(port, ...);
+createApp({ config: raw }).listen(port, ...);
 ```
 
-`server.ts` contains no branching beyond `??`, and a parse error crashes the process before it listens.
+`server.ts` contains no branching beyond `??`, and an invalid config throws from `createApp` and crashes the process before it listens.
 
 ## 4. Interactions
 
@@ -591,8 +594,9 @@ export function buildTestApp(options?: {
   readonly config?: RateLimitConfigFile;
   readonly store?: RateLimitStore;
 }): TestApp;
-// The clock starts at 2026-01-01T00:00:00Z (Background). Config defaults to TEST_CONFIG_FILE and is run
-// through parseRateLimitConfig, so every test exercises the real parser.
+// The clock starts at 2026-01-01T00:00:00Z (Background). Config defaults to TEST_CONFIG_FILE and is passed
+// raw, in the file's shape, to createApp, which validates it, so every test exercises the real parser.
+// Never pass an already-parsed RateLimitConfig: createApp rejects it (`tiers must be an object, got a Map`).
 
 export function sendRequests(
   app: Express,
@@ -622,7 +626,7 @@ Setup steps such as "org globex has made N requests" go through HTTP with `sendR
 | 22    | `logEvent`, `createHttpLogger` (`reqId`)                                          | `rate-limit/rate-limit-logging.test.ts` |
 | 23    | `createHttpLogger`, `requestLogLevel`                                             | `app.test.ts`                           |
 | 24    | `evaluateLimits` `unenforced` path, `FailingStore`                                | `rate-limit/rate-limit-logging.test.ts` |
-| 25    | `parseRateLimitConfig`, validators                                                | `config/rate-limit-config.test.ts`      |
+| 25    | `createApp` → `parseRateLimitConfig`, validators                                                | `app.test.ts`                           |
 
 Unit tests that go beyond the ACs (CLAUDE.md requires a test for every new function):
 
@@ -638,7 +642,7 @@ Unit tests that go beyond the ACs (CLAUDE.md requires a test for every new funct
 
 Each step is red → green → `npm run check`.
 
-1. `brand.ts`, the config validators and `parseRateLimitConfig` (AC-25), plus `config/rate-limits.json`.
+1. `brand.ts`, the config validators and `parseRateLimitConfig`, plus `config/rate-limits.json`; then `createApp` validating its config (AC-25).
 2. `limit-names.ts`, then `MemoryFixedWindowStore` (unit tests for alignment and skew).
 3. `evaluate-limits.ts` and `rate-limit-response.ts` (unit tests for the tie-breaks and headers).
 4. `create-logger.ts`, `log-events.ts`, `http-logger.ts`, and the test fakes and support.

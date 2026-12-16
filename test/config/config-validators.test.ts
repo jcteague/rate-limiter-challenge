@@ -19,6 +19,11 @@ const notAPositiveInt = fc.oneof(
 
 const notAString = fc.oneof(fc.integer(), fc.boolean(), fc.constant(null), fc.constant(undefined));
 
+/** A class instance: an object, but not one JSON.parse could produce. */
+class ConfigShapedClass {
+  readonly windowSeconds = 60;
+}
+
 const notAnObject = fc.oneof(
   fc.constant(null),
   fc.constant(undefined),
@@ -40,6 +45,26 @@ describe("describeValue", () => {
     [{}, "{}"],
   ])("describes %j as %s", (value, expected) => {
     expect(describeValue(value)).toBe(expected);
+  });
+
+  it.each([
+    [new Map(), "a Map"],
+    [new Set(), "a Set"],
+    [new Date(0), "a Date"],
+    [new ConfigShapedClass(), "a ConfigShapedClass"],
+  ])("names the type of a non-plain object: %s", (value, expected) => {
+    expect(describeValue(value)).toBe(expected);
+  });
+
+  it.each([
+    ["has no constructor", Object.create(Object.create(null) as object) as object],
+    ["has a constructor that isn't a function", Object.create({ constructor: 5 }) as object],
+  ])("describes an object whose prototype %s as a non-plain object", (_case, value) => {
+    expect(describeValue(value)).toBe("a non-plain object");
+  });
+
+  it("describes a null-prototype object as JSON", () => {
+    expect(describeValue(Object.assign(Object.create(null) as object, { a: 1 }))).toBe('{"a":1}');
   });
 
   it("returns a string for any value", () => {
@@ -100,6 +125,17 @@ describe("requireObject", () => {
         }).not.toThrow();
       }),
     );
+  });
+
+  it.each([
+    [new Map([["standard", { all: 1, write: 1 }]]), "a Map"],
+    [new Set(), "a Set"],
+    [new Date(0), "a Date"],
+    [new ConfigShapedClass(), "a ConfigShapedClass"],
+  ])("rejects a non-plain object (%s), naming its type", (value, described) => {
+    expect(() => {
+      requireObject(value, "tiers");
+    }).toThrow(new Error(`tiers must be an object, got ${described}`));
   });
 
   it("rejects null, arrays and primitives, naming the path and the value", () => {

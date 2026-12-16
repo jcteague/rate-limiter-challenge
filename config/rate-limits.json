@@ -1,0 +1,12 @@
+{
+  "windowSeconds": 60,
+  "tiers": {
+    "standard": { "all": 100, "write": 20 },
+    "premium": { "all": 500, "write": 100 }
+  },
+  "clients": {
+    "acme": { "org": "acme", "tier": "premium" },
+    "globex": { "org": "globex", "tier": "standard" },
+    "globex-eu": { "org": "globex", "tier": "standard" }
+  }
+}

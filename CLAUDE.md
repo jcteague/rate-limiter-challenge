@@ -104,10 +104,24 @@ It is portfolio code for a job interview, so it should read cleanly and every be
 - Write the test first (TDD).
 - Every new function gets a test, and every bug fix gets a regression test.
 - Tests follow F.I.R.S.T.: fast, independent, repeatable, self-validating, timely.
-  - No sleeps, no real network, no shared mutable state between tests.
-- Test HTTP behavior through `supertest` against `createApp()`. Don't start a real server.
+  - No sleeps, no external network, no shared mutable state between tests. An `@e2e` test's HTTP to its own server on localhost isn't external.
+- Test behavior at its test level (below). Default to `@integration`.
 - Fake external I/O with named fake classes (e.g. `FakeClock`, `InMemoryStore`), not inline stubs.
 - Coverage: 95% overall, and 95% of the lines and branches each change touches (see Code metrics).
+
+### Test levels
+
+This is the single definition of test levels. Specs and skills point here; don't restate it elsewhere.
+
+| Level | Runs | The one action (Gherkin **When**) | May assert |
+| --- | --- | --- | --- |
+| `@integration` (default) | In-process: the app built by `createApp()` with injected fakes (`FakeClock`, `InMemoryStore` and so on). Never `server.ts`, env vars or the filesystem. Requests go through `supertest`; the port it opens for itself doesn't make a test e2e. | A client request, or a call to `createApp` | HTTP status, headers and body; structured log lines; `createApp` throwing |
+| `@e2e` | The real server process: `server.ts` started as a child process with its env vars and files, on an ephemeral port, spoken to over real HTTP. | A client request, or starting the server | HTTP status, headers and body; log lines the process writes; the process's exit code and stderr |
+
+- What separates the levels is in-process `createApp()` versus the real server process, not whether a port is open.
+- Choose `@e2e` only when the behavior can't be proved in-process: env-var or file configuration, real sockets or concurrency across connections, or several instances sharing a store. Give the reason in the scenario's description line.
+- Never assert internal state, private functions or store contents, at either level.
+- Set up state the way the level allows (requests, or config passed to `createApp`), never by seeding internals.
 
 ## HTTP / rate-limiting conventions
 

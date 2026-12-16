@@ -49,9 +49,10 @@ Write every test for the cycle before any production code.
 - **Acceptance criteria:** one test per `@AC-n` scenario.
   - Name it exactly `"AC-n: <scenario title>"`.
   - A `Scenario Outline` is still **one** test with exactly that name (CLAUDE.md). Don't use `it.each`, and don't add a row suffix to the name. Instead, loop over the `Examples` rows inside the test, and label each assertion with its row (`expect(actual, "<row>")`) so a failure names the row.
-  - Drive it through `supertest` against `createApp()`, with the named fakes from the design (`FakeClock`, `LogCapture` and so on).
-  - Assert only what the scenario observes: status, headers, body, log lines.
-  - Set up state through HTTP, never by seeding internals.
+  - Write it at the scenario's tagged level, exactly as `CLAUDE.md` "Test levels" defines it: how it runs, the action it takes, and what it may assert.
+    - `@integration`: in-process `createApp()` with the design's named fakes (`FakeClock`, `LogCapture` and so on).
+    - `@e2e`: the real `server.ts` process.
+  - Set up state only the way that level allows, never by seeding internals.
 - **Unit tests:** cover every new exported function, using example-based checks of its documented behavior and edge cases.
 
 **Property-based tests** (fast-check) go wherever a rule holds for a whole input space, not just a few examples. Typical fits:
@@ -114,14 +115,19 @@ Run `npm test` once more and confirm the whole suite passes. Then start the gate
 
 Run them in this order. If a gate makes you change production code, the change goes through a TDD cycle (section 3). Then rerun every earlier gate whose result the change could affect.
 
-### Gate 1: every acceptance criterion has an integration test
+### Gate 1: every acceptance criterion has a test at its level
 
 1. List every `@AC-n` in the spec, with its title and tag (`@integration` or `@e2e`).
 2. For each one, find exactly one test named `"AC-n: <title>"` (`grep -rn '"AC-n: ' test/`). Its title must match the scenario title.
-3. Confirm it's at the right level: an `@integration` AC runs against `createApp()` through supertest, with no listening port.
+3. Confirm it's at its tagged level, as `CLAUDE.md` "Test levels" defines it.
+   - An `@integration` test builds the app with `createApp()` and never starts `server.ts`.
+   - An `@e2e` test starts the `server.ts` process.
+   - Either way, it asserts only what that level may assert.
 4. Confirm it ran and passed in the last `npm test`.
 
 Show the table (AC → test file:line → pass). Any AC with no test, a mismatched name or the wrong level fails the gate. Write the missing test red-first through section 3.
+
+If an AC can't be tested at its tagged level, the gate fails. **Stop and ask the user**, even if a spec decision allows a substitute such as calling a function directly. Don't pass the gate by citing that decision. The user picks the fix: change the design so the AC is observable at its level, or change the AC's tag in the spec.
 
 ### Gate 2: mutation sweep with no survivors
 

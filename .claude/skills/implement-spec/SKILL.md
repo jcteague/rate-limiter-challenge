@@ -15,7 +15,7 @@ Turn `specs/NNN-<slug>.md` (the contract) and `specs/NNN-<slug>.design.md` (the 
 Stop and tell the user if any of these fails. Don't work around it.
 
 1. **Spec:** `$ARGUMENTS` names a spec in `specs/` with `Status: Ready`. Implement nothing else.
-2. **Design:** `specs/NNN-<slug>.design.md` exists. If it's missing, stop and suggest writing one first.
+2. **Design:** `specs/NNN-<slug>.design.md` exists. If it's missing, stop and suggest running `create-design` first.
 3. **Simplifier agent:** the `code-simplifier:code-simplifier` agent type is available. If it isn't, ask the user to run `/plugin install code-simplifier@claude-plugins-official`, then wait.
 4. **Property testing:** `fast-check` is in `devDependencies`. If it isn't, install it with `npm install -D fast-check`. Configure it once, in a Vitest setup file, with `fc.configureGlobal({ seed: 20260101, numRuns: 100 })`, so runs are repeatable (F.I.R.S.T.).
 5. **Branch:** if you're on `main`, create `spec/NNN-<slug>` first.

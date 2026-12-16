@@ -5,6 +5,7 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "demo:rate-limit": "tsx scripts/rate-limit-demo.ts",
     "build": "node_modules/typescript-7/bin/tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "node_modules/typescript-7/bin/tsc --noEmit",

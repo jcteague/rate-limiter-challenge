@@ -1,29 +1,20 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { parseRateLimitConfig, type ClientKey } from "../../src/config/rate-limit-config.js";
 import { counterKey, MemoryFixedWindowStore } from "../../src/rate-limit/rate-limit-store.js";
-import { TEST_CONFIG_FILE } from "../support/test-config.js";
+import { testClient } from "../support/test-clients.js";
 
 const MINUTE = 60_000;
 const at = (iso: string): number => Date.parse(iso);
 
-/** Client keys are branded and only the config parser creates them, so tests take them from it. */
-function keyOf(clientKey: string): ClientKey {
-  const clients = [...parseRateLimitConfig(TEST_CONFIG_FILE).clients.values()];
-  const client = clients.find((candidate) => candidate.key === clientKey);
-  if (client === undefined) throw new Error(`no client ${clientKey} in TEST_CONFIG_FILE`);
-  return client.key;
-}
-
 describe("counterKey", () => {
   it("names the client key and the limit", () => {
-    expect(counterKey(keyOf("acme"), "all")).toBe("client:acme:all");
-    expect(counterKey(keyOf("acme"), "write")).toBe("client:acme:write");
+    expect(counterKey(testClient("acme").key, "all")).toBe("client:acme:all");
+    expect(counterKey(testClient("acme").key, "write")).toBe("client:acme:write");
   });
 
   it("gives each client key its own counter, even on the same tier", () => {
-    expect(counterKey(keyOf("initech"), "all")).toBe("client:initech:all");
-    expect(counterKey(keyOf("globex"), "all")).toBe("client:globex:all");
+    expect(counterKey(testClient("initech").key, "all")).toBe("client:initech:all");
+    expect(counterKey(testClient("globex").key, "all")).toBe("client:globex:all");
   });
 });
 

@@ -17,7 +17,8 @@
     "check": "npm run format:check && npm run typecheck && npm run lint && npm run check:duplication && npm test && npm run check:crap",
     "check:duplication": "jscpd --min-tokens 50 --exit-code 1 --ignore \"**/*.test.ts\" src scripts && jscpd --min-tokens 150 --exit-code 1 test",
     "check:crap": "fallow health --complexity",
-    "check:coverage": "tsx scripts/check-changed-coverage.ts"
+    "check:coverage": "tsx scripts/check-changed-coverage.ts",
+    "check:mutation": "fallow mutation --function-scope --typecheck --survivor-causes --min-score 100 --min-coverage 100"
   },
   "author": "",
   "type": "module",
@@ -37,6 +38,7 @@
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-sonarjs": "^4.2.3",
     "fallow": "^3.58.0",
+    "fallow-type-aware": "^3.58.0",
     "jscpd": "^5.4.3",
     "prettier": "^3.10.3",
     "supertest": "^7.3.2",

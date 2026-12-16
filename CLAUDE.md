@@ -15,6 +15,7 @@ It is portfolio code for a job interview, so it should read cleanly and every be
   6. `npm run check:crap`: fallow's health check on that coverage.
 - `npm run check:coverage -- <base>` (e.g. `origin/main`) checks coverage of changed code.
   - Run it after `npm test`, before opening a pull request.
+- `npm run check:mutation -- --base <base>` runs fallow's mutation sweep on changed code and fails below a 100% score or 100% mutant coverage. Not part of `npm run check` because it runs the suite once per mutant.
 - `npm run format` and `npm run lint:fix` apply fixes automatically. `npm run test:watch` runs tests in watch mode.
 - `npm run build` compiles `src/` to `dist/`.
 - `npm run dev` runs the server with reload (tsx). The port comes from `PORT` (default 3000).
@@ -40,7 +41,7 @@ It is portfolio code for a job interview, so it should read cleanly and every be
 | Mocks of our own code | None. Inject a named fake instead of `vi.mock("./…")` | `no-restricted-syntax`, block `L4`. Warning while L4 is leading |
 | Coverage of new code | 95% of the lines and of the branches a pull request changes | `npm run check:coverage -- <base>`, on the coverage `npm test` writes (Vitest's V8 provider) |
 | CRAP score | 30 per function | `npm run check:crap`: fallow's health check on that coverage, with ESLint's cyclomatic and cognitive limits, in `.fallowrc.json` |
-| Mutation score | No mutant survives in a changed file without being killed or listed as equivalent with its reason | Not automated yet. StrykerJS is chosen |
+| Mutation score | No mutant survives in changed code without being killed or listed as equivalent with its reason | `npm run check:mutation -- --base <base>`: fallow's mutation testing. Equivalent mutants go in `specs/NNN-<slug>.mutation-verdicts.json` |
 | Dependency cycles | None | Not automated yet. fallow is chosen |
 | Unused exports and dead code | None | Not automated yet. fallow is chosen |
 

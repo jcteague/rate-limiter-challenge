@@ -1,0 +1,51 @@
+{
+  "name": "rate-limiter-challenge",
+  "version": "1.0.0",
+  "description": "Sample Express app demonstrating rate-limiting middleware",
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "node_modules/typescript-7/bin/tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
+    "typecheck": "node_modules/typescript-7/bin/tsc --noEmit",
+    "test": "vitest run --coverage",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run format:check && npm run typecheck && npm run lint && npm run check:duplication && npm test && npm run check:crap",
+    "check:duplication": "jscpd --min-tokens 50 --exit-code 1 --ignore \"**/*.test.ts\" src scripts && jscpd --min-tokens 150 --exit-code 1 test",
+    "check:crap": "fallow health --complexity",
+    "check:coverage": "tsx scripts/check-changed-coverage.ts"
+  },
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
+    "@eslint/js": "^10.0.1",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "fallow": "^3.58.0",
+    "jscpd": "^5.4.3",
+    "prettier": "^3.10.3",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.16",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-7": "npm:typescript@^7.0.2",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -56,6 +56,7 @@ It is portfolio code for a job interview, so it should read cleanly and every be
 - `specs/`: feature specifications made with the `create-spec` skill (`NNN-<slug>.md`).
   - Each `@AC-n` scenario becomes one test, named `"AC-n: <scenario title>"`.
   - Implement only specs with `Status: Ready`.
+  - A spec's implementation design sits next to it as `NNN-<slug>.design.md`: components, types, interactions and build order. The spec is the contract; if the two disagree, the spec wins.
 - `docs/agent-interaction-log.md` is the curated log of how this project was built with agents. Update it only with `/log-session`.
   - `docs/agent-prompts.jsonl` is the raw prompt record. A `UserPromptSubmit` hook (`.claude/hooks/capture-prompt.sh`) appends to it. Never edit it by hand.
 - `scripts/`: tooling for the quality gate (e.g. `check-changed-coverage.ts`). Same rules as `src/`.

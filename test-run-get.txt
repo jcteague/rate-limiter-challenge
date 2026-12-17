@@ -1,0 +1,110 @@
+
+> rate-limiter-challenge@1.0.0 demo:rate-limit
+> tsx scripts/rate-limit-demo.ts --method GET --count 101
+
+Sending 101 sequential GET requests as "globex" to http://localhost:3000
+
+#1  200  limit=100 remaining=99 reset=51s
+#2  200  limit=100 remaining=98 reset=51s
+#3  200  limit=100 remaining=97 reset=51s
+#4  200  limit=100 remaining=96 reset=51s
+#5  200  limit=100 remaining=95 reset=51s
+#6  200  limit=100 remaining=94 reset=51s
+#7  200  limit=100 remaining=93 reset=51s
+#8  200  limit=100 remaining=92 reset=51s
+#9  200  limit=100 remaining=91 reset=51s
+#10  200  limit=100 remaining=90 reset=51s
+#11  200  limit=100 remaining=89 reset=51s
+#12  200  limit=100 remaining=88 reset=51s
+#13  200  limit=100 remaining=87 reset=51s
+#14  200  limit=100 remaining=86 reset=51s
+#15  200  limit=100 remaining=85 reset=51s
+#16  200  limit=100 remaining=84 reset=51s
+#17  200  limit=100 remaining=83 reset=51s
+#18  200  limit=100 remaining=82 reset=51s
+#19  200  limit=100 remaining=81 reset=51s
+#20  200  limit=100 remaining=80 reset=51s
+#21  200  limit=100 remaining=79 reset=51s
+#22  200  limit=100 remaining=78 reset=51s
+#23  200  limit=100 remaining=77 reset=51s
+#24  200  limit=100 remaining=76 reset=51s
+#25  200  limit=100 remaining=75 reset=51s
+#26  200  limit=100 remaining=74 reset=51s
+#27  200  limit=100 remaining=73 reset=51s
+#28  200  limit=100 remaining=72 reset=51s
+#29  200  limit=100 remaining=71 reset=51s
+#30  200  limit=100 remaining=70 reset=51s
+#31  200  limit=100 remaining=69 reset=51s
+#32  200  limit=100 remaining=68 reset=51s
+#33  200  limit=100 remaining=67 reset=51s
+#34  200  limit=100 remaining=66 reset=51s
+#35  200  limit=100 remaining=65 reset=51s
+#36  200  limit=100 remaining=64 reset=51s
+#37  200  limit=100 remaining=63 reset=51s
+#38  200  limit=100 remaining=62 reset=51s
+#39  200  limit=100 remaining=61 reset=51s
+#40  200  limit=100 remaining=60 reset=51s
+#41  200  limit=100 remaining=59 reset=51s
+#42  200  limit=100 remaining=58 reset=51s
+#43  200  limit=100 remaining=57 reset=51s
+#44  200  limit=100 remaining=56 reset=51s
+#45  200  limit=100 remaining=55 reset=51s
+#46  200  limit=100 remaining=54 reset=51s
+#47  200  limit=100 remaining=53 reset=51s
+#48  200  limit=100 remaining=52 reset=51s
+#49  200  limit=100 remaining=51 reset=51s
+#50  200  limit=100 remaining=50 reset=51s
+#51  200  limit=100 remaining=49 reset=51s
+#52  200  limit=100 remaining=48 reset=51s
+#53  200  limit=100 remaining=47 reset=51s
+#54  200  limit=100 remaining=46 reset=51s
+#55  200  limit=100 remaining=45 reset=51s
+#56  200  limit=100 remaining=44 reset=51s
+#57  200  limit=100 remaining=43 reset=51s
+#58  200  limit=100 remaining=42 reset=51s
+#59  200  limit=100 remaining=41 reset=51s
+#60  200  limit=100 remaining=40 reset=51s
+#61  200  limit=100 remaining=39 reset=51s
+#62  200  limit=100 remaining=38 reset=51s
+#63  200  limit=100 remaining=37 reset=51s
+#64  200  limit=100 remaining=36 reset=51s
+#65  200  limit=100 remaining=35 reset=51s
+#66  200  limit=100 remaining=34 reset=51s
+#67  200  limit=100 remaining=33 reset=51s
+#68  200  limit=100 remaining=32 reset=51s
+#69  200  limit=100 remaining=31 reset=51s
+#70  200  limit=100 remaining=30 reset=51s
+#71  200  limit=100 remaining=29 reset=51s
+#72  200  limit=100 remaining=28 reset=51s
+#73  200  limit=100 remaining=27 reset=51s
+#74  200  limit=100 remaining=26 reset=51s
+#75  200  limit=100 remaining=25 reset=51s
+#76  200  limit=100 remaining=24 reset=51s
+#77  200  limit=100 remaining=23 reset=51s
+#78  200  limit=100 remaining=22 reset=51s
+#79  200  limit=100 remaining=21 reset=51s
+#80  200  limit=100 remaining=20 reset=51s
+#81  200  limit=100 remaining=19 reset=51s
+#82  200  limit=100 remaining=18 reset=51s
+#83  200  limit=100 remaining=17 reset=51s
+#84  200  limit=100 remaining=16 reset=51s
+#85  200  limit=100 remaining=15 reset=51s
+#86  200  limit=100 remaining=14 reset=51s
+#87  200  limit=100 remaining=13 reset=51s
+#88  200  limit=100 remaining=12 reset=51s
+#89  200  limit=100 remaining=11 reset=51s
+#90  200  limit=100 remaining=10 reset=51s
+#91  200  limit=100 remaining=9 reset=51s
+#92  200  limit=100 remaining=8 reset=51s
+#93  200  limit=100 remaining=7 reset=51s
+#94  200  limit=100 remaining=6 reset=51s
+#95  200  limit=100 remaining=5 reset=51s
+#96  200  limit=100 remaining=4 reset=51s
+#97  200  limit=100 remaining=3 reset=51s
+#98  200  limit=100 remaining=2 reset=51s
+#99  200  limit=100 remaining=1 reset=51s
+#100  200  limit=100 remaining=0 reset=51s
+#101  429  limit=100 remaining=0 reset=51s retry-after=51s
+
+200 × 100, 429 × 1
+First 429 at request #101; retry after 51s.

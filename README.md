@@ -246,13 +246,13 @@ npm run lint:fix
 
 ### Agentic Workflow and Corrections made during Development
 
-This app uses a slightly trimmed down verfion of techniques I've used in other projects, backed by my research in agentic workflows. For starters, the CLAUDE.md file has some basic instructition taken from Akita's Clean Code for Agents. It describes code style, TDD, comments, and tailored for Typescript. It also defines code metrics that must be enforced, and these metrics are executed from package.json scripts. Providing clear code metrics for code quality, strictly enforces coding standards that the agent cannot get around and helps prevent 'ai-slop'.
+This app uses a slightly trimmed-down version of techniques I've used in other projects, backed by my research in agentic workflows. For starters, the CLAUDE.md file has some basic instructions taken from Akita's Clean Code for Agents. It describes code style, TDD, comments, and is tailored for TypeScript. It also defines code metrics that must be enforced, and these metrics are executed from package.json scripts. Providing clear code metrics for code quality, strictly enforces coding standards that the agent cannot get around and helps prevent 'ai-slop'.
 
 **Skills**
 
-- `create-spec` -- this skill generates the feature spec with a set of acceptance criteria used during development to ensure completion. I used Matt Polcock's `grill-me` skill to elicit questions about what should be built. This is where I did most of the agent direction, though a few things did leak through.
-- `create-design` -- this skill created the archtiecture design for the feature. It includes a sequence diagram, lists the components needed and the types used. It also mapped the acceptance criteria to specific components to make sure all are met. It used `typscript-advanced-type` skill to truly leverage Typescript's type checking to it's fullest.
-- `implement-spec` -- this is the skill that describes how implementation should be done. It's consists of two loops.
+- `create-spec` -- this skill generates the feature spec with a set of acceptance criteria used during development to ensure completion. I used Matt Pocock's `grill-me` skill to elicit questions about what should be built. This is where I did most of the agent direction, though a few things did leak through.
+- `create-design` -- this skill created the architecture design for the feature. It includes a sequence diagram, lists the components needed and the types used. It also mapped the acceptance criteria to specific components to make sure all are met. It used the `typescript-advanced-types` skill to leverage TypeScript's type checking to its fullest.
+- `implement-spec` -- this is the skill that describes how implementation should be done. It consists of two loops.
   - The inner loop directs the agent to complete the tasks in a test-driven-development workflow, where tests are written first and must fail for the right reason, implementation, then refactoring.
   - Once the outer loop is done, it goes through a series of quality gates to check for errors and completeness
     - Run Anthropic's `code-simplifier` agent to look for further code clean ups, reducing AI slop further
@@ -261,7 +261,10 @@ This app uses a slightly trimmed down verfion of techniques I've used in other p
     - Run a mutation sweep to make sure the tests adequately cover the code.
     - The project's code quality checks are met and formatting is complete.
 
-** Corrections **
-I didn't have to make too many corrections once I got through the first couple of rounds. To start off, when I had an empty project, I told claude what I was building and it tried to complete it in one-shot. I had to stop it and tell it I only wanted a project shell.
+**Corrections**
 
-There were a few corrections when creating the skills, I tested them before starting, and corrected a couple of things. During the specification phase it prompted me with about 20 questions and my answers directed most of the output from there. One thing escaped the specs and design was grouping multiple clients under a single org and apply rate limits at the org level, not the client level. It made it through the spec because it had incorporated it into another question, instead of being separate. After that slice was implmented, I asked what it was and then made the correction. I also corrected the skill so it wouldn't happen again. (Agent Interaction Log)[./docs/agent-interaction-log.md] has the full log interaction.
+I didn't have to make too many corrections once I got through the first couple of rounds. To start off, when I had an empty project, I told Claude what I was building and it tried to complete it in one-shot. I had to stop it and tell it I only wanted a project shell.
+
+There were a few corrections when creating the skills, I tested them before starting, and corrected a couple of things. During the specification phase it prompted me with about 20 questions and my answers directed most of the output from there. One thing that escaped the spec and design was grouping multiple clients under a single org and applying rate limits at the org level, not the client level. It made it through the spec because it had incorporated it into another question, instead of being separate. After that slice was implemented, I asked what it was and then made the correction. I also corrected the skill so it wouldn't happen again. [Agent Interaction Log](./docs/agent-interaction-log.md) has the full log interaction.
+
+It tried to mark one of the acceptance criteria as done without an integration test. It was the first slice, and my guess is the full AC would have been covered before we were done, but I corrected at this point anyway just to understand where the discrepancy came from and update the specs to prevent it from happening again.

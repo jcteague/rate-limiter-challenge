@@ -1,0 +1,84 @@
+
+> rate-limiter-challenge@1.0.0 demo:rate-limit
+> tsx scripts/rate-limit-demo.ts --method GET --count 75
+
+Sending 75 sequential GET requests as "globex" to http://localhost:3000
+
+#1  200  limit=100 remaining=74 reset=15s
+#2  200  limit=100 remaining=73 reset=15s
+#3  200  limit=100 remaining=72 reset=15s
+#4  200  limit=100 remaining=71 reset=15s
+#5  200  limit=100 remaining=70 reset=15s
+#6  200  limit=100 remaining=69 reset=15s
+#7  200  limit=100 remaining=68 reset=15s
+#8  200  limit=100 remaining=67 reset=15s
+#9  200  limit=100 remaining=66 reset=15s
+#10  200  limit=100 remaining=65 reset=15s
+#11  200  limit=100 remaining=64 reset=15s
+#12  200  limit=100 remaining=63 reset=15s
+#13  200  limit=100 remaining=62 reset=15s
+#14  200  limit=100 remaining=61 reset=15s
+#15  200  limit=100 remaining=60 reset=15s
+#16  200  limit=100 remaining=59 reset=15s
+#17  200  limit=100 remaining=58 reset=15s
+#18  200  limit=100 remaining=57 reset=15s
+#19  200  limit=100 remaining=56 reset=15s
+#20  200  limit=100 remaining=55 reset=15s
+#21  200  limit=100 remaining=54 reset=15s
+#22  200  limit=100 remaining=53 reset=15s
+#23  200  limit=100 remaining=52 reset=15s
+#24  200  limit=100 remaining=51 reset=15s
+#25  200  limit=100 remaining=50 reset=15s
+#26  200  limit=100 remaining=49 reset=15s
+#27  200  limit=100 remaining=48 reset=15s
+#28  200  limit=100 remaining=47 reset=15s
+#29  200  limit=100 remaining=46 reset=15s
+#30  200  limit=100 remaining=45 reset=15s
+#31  200  limit=100 remaining=44 reset=15s
+#32  200  limit=100 remaining=43 reset=15s
+#33  200  limit=100 remaining=42 reset=15s
+#34  200  limit=100 remaining=41 reset=15s
+#35  200  limit=100 remaining=40 reset=15s
+#36  200  limit=100 remaining=39 reset=15s
+#37  200  limit=100 remaining=38 reset=15s
+#38  200  limit=100 remaining=37 reset=15s
+#39  200  limit=100 remaining=36 reset=15s
+#40  200  limit=100 remaining=35 reset=15s
+#41  200  limit=100 remaining=34 reset=15s
+#42  200  limit=100 remaining=33 reset=15s
+#43  200  limit=100 remaining=32 reset=15s
+#44  200  limit=100 remaining=31 reset=15s
+#45  200  limit=100 remaining=30 reset=15s
+#46  200  limit=100 remaining=29 reset=15s
+#47  200  limit=100 remaining=28 reset=15s
+#48  200  limit=100 remaining=27 reset=15s
+#49  200  limit=100 remaining=26 reset=15s
+#50  200  limit=100 remaining=25 reset=15s
+#51  200  limit=100 remaining=24 reset=15s
+#52  200  limit=100 remaining=23 reset=15s
+#53  200  limit=100 remaining=22 reset=15s
+#54  200  limit=100 remaining=21 reset=15s
+#55  200  limit=100 remaining=20 reset=15s
+#56  200  limit=100 remaining=19 reset=15s
+#57  200  limit=100 remaining=18 reset=15s
+#58  200  limit=100 remaining=17 reset=15s
+#59  200  limit=100 remaining=16 reset=15s
+#60  200  limit=100 remaining=15 reset=15s
+#61  200  limit=100 remaining=14 reset=15s
+#62  200  limit=100 remaining=13 reset=15s
+#63  200  limit=100 remaining=12 reset=15s
+#64  200  limit=100 remaining=11 reset=15s
+#65  200  limit=100 remaining=10 reset=15s
+#66  200  limit=100 remaining=9 reset=15s
+#67  200  limit=100 remaining=8 reset=15s
+#68  200  limit=100 remaining=7 reset=15s
+#69  200  limit=100 remaining=6 reset=15s
+#70  200  limit=100 remaining=5 reset=15s
+#71  200  limit=100 remaining=4 reset=15s
+#72  200  limit=100 remaining=3 reset=15s
+#73  200  limit=100 remaining=2 reset=15s
+#74  200  limit=100 remaining=1 reset=15s
+#75  200  limit=100 remaining=0 reset=15s
+
+200 × 75
+No request was rate limited.
